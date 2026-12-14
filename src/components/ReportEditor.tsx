@@ -38,6 +38,8 @@ function isReportEmpty(r: Report, template: Template): boolean {
   for (const f of template.fields) {
     const v = r.values[f.key];
     if (f.type === 'date' || f.type === 'time') continue; // auto-filled
+    if (f.default) continue; // auto-filled on creation (e.g. Day of the Week)
+    if (f.type === 'weather') continue; // loads by itself once a ZIP is entered
     if (f.type === 'checkboxPair') {
       const cv = v as { left?: boolean; right?: boolean } | undefined;
       if (cv && (cv.left || cv.right)) return false;

@@ -152,7 +152,7 @@ export default function App() {
     const template = await getTemplateById(orig.templateId);
     const values: Report['values'] = { ...orig.values };
     for (const f of template?.fields ?? []) {
-      if (f.type === 'signature') delete values[f.key];
+      if (f.type === 'signature' || f.type === 'weather' || f.type === 'choice') delete values[f.key];
       else if (f.type === 'photos') values[f.key] = [];
       else if (f.default === 'today') values[f.key] = todayISO();
       else if (f.default === 'now') values[f.key] = nowTime();

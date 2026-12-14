@@ -6,13 +6,22 @@
 // Being schema-driven means custom templates render through the same path.
 
 import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
-import type { Attachment, CheckboxPairValue, DrawingState, PhotoItem, Report, TableRow, Template } from '../types';
+import type { Attachment, CheckboxPairValue, DrawingState, PhotoItem, Report, TableRow, Template, WeatherSnapshot } from '../types';
+import { compass, iconKind, svgToPng, weatherIconSvg, windArrowSvg } from '../weather/icons';
+import { formatUpdated } from '../weather/nws';
+import { DEFAULT_CHOICES, legacyWeather } from '../components/FormFields';
 import { displayDate, displayTime, normalizePhotos, reportDisplayName } from '../utils';
 import logoUrl from '../assets/warwick-logo.png';
 
 const NAVY = rgb(0.122, 0.227, 0.373);
 const BLACK = rgb(0.1, 0.1, 0.1);
 const LINE = rgb(0.6, 0.6, 0.6);
+
+const GRAY = rgb(0.4, 0.4, 0.4);
+const BAR = rgb(0.93, 0.94, 0.95);
+
+/** pdf-lib's standard fonts only cover Latin-1; swap anything else for '?'. */
+const latin1 = (t: string) => t.replace(/[^\u0000-\u00ff]/g, '?');
 
 const PAGE_W = 612;
 const PAGE_H = 792;
@@ -234,10 +243,88 @@ export async function generateReportPdf({
           );
           break;
         }
+        case 'choice': {
+          const choices = field.choices?.length ? field.choices : DEFAULT_CHOICES;
+          const picked = typeof raw === 'string' ? raw : '';
+          cell(SIMPLE_H, (x, top, w) => {
+            page.drawText(ellipsize(latin1(field.label), bold, 7.5, w), { x, y: top, size: 7.5, font: bold, color: NAVY });
+            let cx = x + 4;
+            for (const c of choices) {
+              const on = c === picked;
+              page.drawCircle({ x: cx, y: top - 10, size: 3.6, borderColor: on ? NAVY : LINE, borderWidth: 0.9, color: on ? NAVY : undefined });
+              const t = latin1(c);
+              page.drawText(t, { x: cx + 7, y: top - 13, size: 9, font: on ? bold : font, color: BLACK });
+              cx += 7 + (on ? bold : font).widthOfTextAtSize(t, 9) + 16;
+            }
+            page.drawLine({ start: { x, y: top - 16 }, end: { x: x + w, y: top - 16 }, thickness: 0.5, color: LINE });
+          });
+          break;
+        }
+        case 'weather': {
+          const wx = raw && typeof raw === 'object' && 'slots' in raw ? (raw as WeatherSnapshot) : null;
+          if (!wx) {
+            const legacy = legacyWeather(report.values);
+            cell(SIMPLE_H, (x, top, w) => labeledCell(x, top, w, field.label, latin1(legacy || 'Not loaded')));
+            break;
+          }
+          // Rasterize this card's icons first (drawing below is synchronous).
+          const icons = await Promise.all(
+            wx.slots.map(async (s) => {
+              const icon = await doc.embedPng(await svgToPng(weatherIconSvg(iconKind(s.condition, s.isDay)), 96));
+              const arrow = s.windFromDeg != null ? await doc.embedPng(await svgToPng(windArrowSvg(s.windFromDeg), 48)) : null;
+              return { icon, arrow };
+            }),
+          );
+          const H = 104;
+          fullRow(H, (x, top, w) => {
+            const boxTop = top + 4;
+            page.drawRectangle({ x, y: boxTop - H + 6, width: w, height: H - 6, borderColor: LINE, borderWidth: 0.75 });
+            // header bar: rain total + source
+            page.drawRectangle({ x: x + 0.5, y: boxTop - 18, width: w - 1, height: 17.5, color: BAR });
+            const rain = `Rain: ${wx.rainIn != null ? `${wx.rainIn.toFixed(2)} inches` : 'n/a'}`;
+            page.drawText(rain, { x: x + 8, y: boxTop - 12.5, size: 8.5, font: bold, color: BLACK });
+            if (wx.rainBasis)
+              page.drawText(`(${wx.rainBasis})`, { x: x + 14 + bold.widthOfTextAtSize(rain, 8.5), y: boxTop - 12.5, size: 7, font, color: GRAY });
+            const src = latin1(`${wx.place} ${wx.zip} · ${wx.source}`);
+            page.drawText(src, { x: x + w - 8 - font.widthOfTextAtSize(src, 7.5), y: boxTop - 12.5, size: 7.5, font, color: GRAY });
+            // three time slots
+            const sw = w / 3;
+            wx.slots.forEach((s, i) => {
+              const sx = x + i * sw + 8;
+              const rowTop = boxTop - 32;
+              page.drawText(s.label, { x: sx, y: rowTop, size: 8.5, font: bold, color: BLACK });
+              if (s.source === 'forecast')
+                page.drawText('forecast', { x: sx, y: rowTop - 9, size: 6.5, font, color: GRAY });
+              const cond = s.source === 'unavailable' ? 'No data' : s.condition;
+              page.drawText(ellipsize(latin1(cond), bold, 8.5, sw - 60), { x: sx + 50, y: rowTop, size: 8.5, font: bold, color: NAVY });
+              page.drawImage(icons[i].icon, { x: sx + 2, y: rowTop - 44, width: 36, height: 36 });
+              const vals: [string, string][] = [
+                ['Temperature: ', s.tempF != null ? `${s.tempF}°F` : '-'],
+                ['Wind: ', s.windMph != null ? `${s.windMph}mph${s.windFromDeg != null ? ` ${compass(s.windFromDeg)}` : ''}` : '-'],
+                ['Humidity: ', s.humidity != null ? `${s.humidity}%` : '-'],
+              ];
+              vals.forEach(([l, v], j) => {
+                const vy = rowTop - 14 - j * 12;
+                page.drawText(l, { x: sx + 50, y: vy, size: 8, font, color: GRAY });
+                let vx = sx + 50 + font.widthOfTextAtSize(l, 8) + 2;
+                if (j === 1 && icons[i].arrow) {
+                  page.drawImage(icons[i].arrow!, { x: vx, y: vy - 1.5, width: 8.5, height: 8.5 });
+                  vx += 10;
+                }
+                page.drawText(v, { x: vx, y: vy, size: 8, font: bold, color: BLACK });
+              });
+            });
+            page.drawText(`Updated ${formatUpdated(wx.fetchedAt)}`, { x: x + 8, y: boxTop - H + 12, size: 7, font, color: GRAY });
+          });
+          break;
+        }
         case 'table': {
           flushRow();
           const cols = field.columns ?? [];
-          const rows = (Array.isArray(raw) ? raw : []) as TableRow[];
+          // Leave out blank rows (e.g. an extra row added but never filled in).
+          const rows = ((Array.isArray(raw) ? raw : []) as TableRow[]).filter((r) =>
+            Object.values(r).some((v) => String(v ?? '').trim()),
+          );
           const rowH = 15;
           ensure(20);
           page.drawText(field.label, { x: MARGIN, y, size: 8.5, font: bold, color: NAVY });
@@ -265,11 +352,12 @@ export async function generateReportPdf({
             });
             line(y - rowH + 1); y -= rowH;
           }
-          // totals for numeric columns
+          // totals: filled-in row count (e.g. crew size) + numeric column sums
           const numCols = cols.filter((c) => c.numeric);
-          if (numCols.length) {
+          if (numCols.length || field.countLabel) {
             ensure(rowH);
-            page.drawText('Total', { x: MARGIN + 2, y: y - 10, size: 8, font: bold, color: BLACK });
+            const totalLabel = field.countLabel ? `${field.countLabel}: ${rows.length}` : 'Total';
+            page.drawText(ellipsize(totalLabel, bold, 8, widths[0] - 4), { x: MARGIN + 2, y: y - 10, size: 8, font: bold, color: BLACK });
             numCols.forEach((c) => {
               const idx = cols.findIndex((cc) => cc.key === c.key);
               const sum = rows.reduce((a, r) => {

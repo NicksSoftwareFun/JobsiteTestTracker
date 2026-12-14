@@ -14,6 +14,11 @@ interface DraftField {
   optB: string;
   default: '' | 'today' | 'now';
   required: boolean;
+  /** answers for a multiple-choice field, comma-separated while editing */
+  choices: string;
+  /** the original field when editing/copying a template, so settings the
+   *  builder doesn't show (table columns, weather links, keys) survive */
+  base?: FieldDef;
 }
 
 const TYPE_LABELS: Record<FieldType, string> = {
@@ -25,7 +30,13 @@ const TYPE_LABELS: Record<FieldType, string> = {
   signature: 'Signature',
   photos: 'Photos',
   table: 'Table',
+  choice: 'Multiple choice',
+  weather: 'Weather (job site)',
 };
+
+// Weather needs a ZIP code field wired to it, so it's only offered on fields
+// that already are weather (e.g. a copy of the Foreman Daily Report).
+const NEW_FIELD_TYPES = (Object.keys(TYPE_LABELS) as FieldType[]).filter((t) => t !== 'weather');
 
 function newField(): DraftField {
   return {
@@ -37,6 +48,7 @@ function newField(): DraftField {
     optB: 'NO',
     default: '',
     required: false,
+    choices: 'Yes, No, N/A',
   };
 }
 
@@ -50,6 +62,8 @@ function draftFromTemplate(t: Template): DraftField[] {
     optB: f.options?.[1] ?? 'NO',
     default: f.default === 'today' || f.default === 'now' ? f.default : '',
     required: !!f.required,
+    choices: (f.choices ?? ['Yes', 'No', 'N/A']).join(', '),
+    base: f,
   }));
 }
 
@@ -91,18 +105,26 @@ export default function TemplateBuilder({ initial, keepId, onSave, onCancel }: P
 
   const save = () => {
     const built: FieldDef[] = fields.map((f) => {
-      const key = f.label
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_|_$/g, '') || uid('k_');
+      // Existing fields keep their key so saved reports and links still match.
+      const key =
+        f.base?.key ??
+        (f.label
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '_')
+          .replace(/^_|_$/g, '') || uid('k_'));
       const def: FieldDef = {
+        ...(f.base && f.base.type === f.type ? f.base : {}),
         key,
         label: f.label.trim(),
         type: f.type,
         autofill: f.autofill,
       };
       if (f.type === 'checkboxPair') def.options = [f.optA || 'A', f.optB || 'B'];
+      if (f.type === 'choice') {
+        const list = f.choices.split(',').map((c) => c.trim()).filter(Boolean);
+        def.choices = list.length ? list : ['Yes', 'No', 'N/A'];
+      }
       if (f.default) def.default = f.default;
       if (f.required) def.required = true;
       return def;
@@ -164,9 +186,9 @@ export default function TemplateBuilder({ initial, keepId, onSave, onCancel }: P
                 value={f.type}
                 onChange={(e) => update(f.id, { type: e.target.value as FieldType })}
               >
-                {Object.entries(TYPE_LABELS).map(([v, l]) => (
+                {(f.type === 'weather' ? [...NEW_FIELD_TYPES, 'weather' as FieldType] : NEW_FIELD_TYPES).map((v) => (
                   <option key={v} value={v}>
-                    {l}
+                    {TYPE_LABELS[v]}
                   </option>
                 ))}
               </select>
@@ -206,6 +228,18 @@ export default function TemplateBuilder({ initial, keepId, onSave, onCancel }: P
                   onChange={(e) => update(f.id, { optB: e.target.value })}
                   placeholder="Checkbox 2"
                 />
+              </div>
+            )}
+            {f.type === 'choice' && (
+              <div className="row" style={{ alignItems: 'center' }}>
+                <input
+                  className="text-input"
+                  style={{ flex: 1, minWidth: 180 }}
+                  value={f.choices}
+                  onChange={(e) => update(f.id, { choices: e.target.value })}
+                  placeholder="Answers, separated by commas"
+                />
+                <span className="hint">Answers, separated by commas</span>
               </div>
             )}
             {(f.type === 'date' || f.type === 'time') && (

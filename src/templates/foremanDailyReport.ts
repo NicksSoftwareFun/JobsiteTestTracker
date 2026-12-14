@@ -18,7 +18,17 @@ export const foremanDailyReport: Template = {
     {
       id: 'day',
       title: 'Day',
-      fieldKeys: ['date', 'foreman', 'dayOfWeek', 'weather', 'highLowTemp', 'precipitation'],
+      fieldKeys: ['date', 'foreman', 'dayOfWeek'],
+    },
+    {
+      id: 'weather',
+      title: 'Weather',
+      fieldKeys: ['jobZip', 'siteWeather'],
+    },
+    {
+      id: 'general',
+      title: 'General Information',
+      fieldKeys: ['scheduleDelays', 'weatherImpacts', 'accidentsOnSite', 'injuriesReported'],
     },
     {
       id: 'labor',
@@ -58,9 +68,19 @@ export const foremanDailyReport: Template = {
     { key: 'date', label: 'Date', type: 'date', autofill: 'perTest', default: 'today', required: true },
     { key: 'foreman', label: 'Foreman', type: 'text', autofill: 'perTest' },
     { key: 'dayOfWeek', label: 'Day of the Week', type: 'text', autofill: 'perTest', default: 'weekday' },
-    { key: 'weather', label: 'Weather', type: 'text', autofill: 'perTest' },
-    { key: 'highLowTemp', label: 'High / Low Temp', type: 'text', autofill: 'perTest' },
-    { key: 'precipitation', label: 'Precipitation', type: 'text', autofill: 'perTest' },
+
+    // Weather card, loaded from the National Weather Service for the job site
+    // ZIP code. The ZIP is job data: saved with "Save admin data" and autofilled.
+    // (Replaces the old hand-typed weather / high-low / precipitation fields,
+    // whose values still show on older reports.)
+    { key: 'jobZip', label: 'Job Site ZIP Code', type: 'text', autofill: 'project' },
+    { key: 'siteWeather', label: 'Weather', type: 'weather', autofill: 'perTest', zipKey: 'jobZip', dateKey: 'date' },
+
+    // General information (Yes / No / N/A)
+    { key: 'scheduleDelays', label: 'Any schedule delays', type: 'choice', autofill: 'perTest' },
+    { key: 'weatherImpacts', label: 'Any weather impacts', type: 'choice', autofill: 'perTest' },
+    { key: 'accidentsOnSite', label: 'Any accidents on site', type: 'choice', autofill: 'perTest' },
+    { key: 'injuriesReported', label: 'Any injuries reported', type: 'choice', autofill: 'perTest' },
 
     // Labor (table with auto Total Hours). Can be saved/loaded as a named list
     // (crew roster) independently of the admin data.
@@ -69,6 +89,7 @@ export const foremanDailyReport: Template = {
       label: 'Warwick Labor On Site',
       type: 'table',
       autofill: 'perTest',
+      countLabel: 'Total crew size',
       columns: [
         { key: 'name', label: 'Name' },
         { key: 'hours', label: 'Hours', numeric: true },

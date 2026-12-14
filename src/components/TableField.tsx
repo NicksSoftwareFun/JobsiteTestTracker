@@ -9,6 +9,8 @@ import type { SavedList, TableColumn, TableRow } from '../types';
 interface Props {
   label: string;
   columns?: TableColumn[];
+  /** also show how many rows are filled in, e.g. "Total crew size" */
+  countLabel?: string;
   value?: TableRow[];
   onChange: (rows: TableRow[]) => void;
   /** saved named lists for this table field (enables the save/load toolbar) */
@@ -37,6 +39,7 @@ function fmt(n: number): string {
 export default function TableField({
   label,
   columns = DEFAULT_COLUMNS,
+  countLabel,
   value,
   onChange,
   savedLists,
@@ -158,8 +161,13 @@ export default function TableField({
           <button className="btn sm" type="button" onClick={addRow}>
             + Add row
           </button>
-          {numericCols.length > 0 && (
+          {(numericCols.length > 0 || countLabel) && (
             <div className="table-totals">
+              {countLabel && (
+                <span>
+                  {countLabel}: <strong>{nonEmptyRows.length}</strong>
+                </span>
+              )}
               {numericCols.map((c) => (
                 <span key={c.key}>
                   Total {c.label}: <strong>{fmt(sumColumn(display, c.key))}</strong>

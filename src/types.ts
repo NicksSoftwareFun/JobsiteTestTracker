@@ -13,7 +13,11 @@ export type FieldType =
   | 'checkboxPair'
   | 'signature'
   | 'photos'
-  | 'table';
+  | 'table'
+  /** pick one answer from `choices` (e.g. Yes / No / N/A) */
+  | 'choice'
+  /** weather card for the job site, loaded from the National Weather Service */
+  | 'weather';
 
 /** A column in a 'table' field. numeric columns are summed into a total. */
 export interface TableColumn {
@@ -42,6 +46,50 @@ export interface FieldDef {
   options?: [string, string];
   /** columns for a 'table' field */
   columns?: TableColumn[];
+  /** 'table': also show the number of filled-in rows under this label,
+   *  e.g. "Total crew size" for a list of workers */
+  countLabel?: string;
+  /** answers for a 'choice' field; defaults to Yes / No / N/A */
+  choices?: string[];
+  /** 'weather': keys of the fields holding the job site ZIP code and the
+   *  report date the weather is for */
+  zipKey?: string;
+  dateKey?: string;
+}
+
+/** Weather at one time of day on the report date. */
+export interface WeatherSlot {
+  /** e.g. "7:00 AM" (job site local time) */
+  label: string;
+  /** ISO instant of the slot */
+  time: string;
+  /** measured by the nearest station, forecast, or no data */
+  source: 'observed' | 'forecast' | 'unavailable';
+  condition: string;
+  isDay: boolean;
+  tempF: number | null;
+  windMph: number | null;
+  /** direction the wind blows FROM, in degrees (null when calm/unknown) */
+  windFromDeg: number | null;
+  humidity: number | null;
+}
+
+/** Weather card data saved with the report, so the PDF never changes later
+ *  unless someone taps "Update weather". */
+export interface WeatherSnapshot {
+  zip: string;
+  /** e.g. "Greencastle, IN" */
+  place: string;
+  /** report date (YYYY-MM-DD) the data is for */
+  date: string;
+  /** rain for the day in inches */
+  rainIn: number | null;
+  /** how the rain total was worked out */
+  rainBasis: 'observed' | 'forecast' | 'observed + forecast' | null;
+  slots: WeatherSlot[];
+  /** ms timestamp of the fetch ("Updated …") */
+  fetchedAt: number;
+  source: string;
 }
 
 export interface SectionDef {
@@ -72,6 +120,7 @@ export type FieldValue =
   | string[]
   | PhotoItem[]
   | TableRow[]
+  | WeatherSnapshot
   | undefined;
 
 export interface DrawingState {

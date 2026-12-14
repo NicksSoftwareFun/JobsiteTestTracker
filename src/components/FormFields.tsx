@@ -1,7 +1,23 @@
-import type { CheckboxPairValue, FieldDef, FieldValue, SavedList, TableRow, Template } from '../types';
+import type { CheckboxPairValue, FieldDef, FieldValue, SavedList, TableRow, Template, WeatherSnapshot } from '../types';
 import SignaturePad from './SignaturePad';
 import PhotoField from './PhotoField';
 import TableField from './TableField';
+import WeatherField from './WeatherField';
+
+/** Answers for a 'choice' field when the template doesn't list its own. */
+export const DEFAULT_CHOICES = ['Yes', 'No', 'N/A'];
+
+/** Weather typed by hand on reports made before the weather card. */
+export function legacyWeather(values: Record<string, FieldValue>): string {
+  return [
+    ['Weather', values.weather],
+    ['High / Low', values.highLowTemp],
+    ['Precipitation', values.precipitation],
+  ]
+    .filter(([, v]) => typeof v === 'string' && v.trim())
+    .map(([l, v]) => `${l}: ${v}`)
+    .join(' · ');
+}
 
 // Generic, schema-driven form. Renders any Template's sections and fields, so
 // built-in and user-defined custom templates use the exact same UI.
@@ -40,6 +56,7 @@ export default function FormFields({
                 key={key}
                 field={field}
                 value={values[key]}
+                values={values}
                 error={errorKeys?.has(key)}
                 onChange={(v) => onChange(key, v)}
                 savedLists={savedLists?.filter((l) => l.fieldKey === key)}
@@ -57,6 +74,7 @@ export default function FormFields({
 function FieldControl({
   field,
   value,
+  values,
   error,
   onChange,
   savedLists,
@@ -65,6 +83,8 @@ function FieldControl({
 }: {
   field: FieldDef;
   value: FieldValue;
+  /** the whole report, for fields that read others (weather → ZIP + date) */
+  values: Record<string, FieldValue>;
   error?: boolean;
   onChange: (v: FieldValue) => void;
   savedLists?: SavedList[];
@@ -151,11 +171,48 @@ function FieldControl({
           onChange={(photos) => onChange(photos)}
         />
       );
+    case 'choice': {
+      const choices = field.choices?.length ? field.choices : DEFAULT_CHOICES;
+      const current = typeof value === 'string' ? value : '';
+      return (
+        <div className={cls}>
+          <label>{field.label}{req}</label>
+          <div className="choice-row" role="radiogroup" aria-label={field.label}>
+            {choices.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={current === c}
+                className={`choice-opt${current === c ? ' on' : ''}`}
+                // Tapping the selected answer again clears it.
+                onClick={() => onChange(current === c ? '' : c)}
+              >
+                <span className="choice-dot" aria-hidden="true" />
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+      );
+    }
+    case 'weather':
+      return (
+        <WeatherField
+          label={field.label}
+          value={value && typeof value === 'object' && 'slots' in value ? (value as WeatherSnapshot) : undefined}
+          zip={String(values[field.zipKey ?? 'jobZip'] ?? '')}
+          date={String(values[field.dateKey ?? 'date'] ?? '')}
+          onChange={(v) => onChange(v)}
+          legacy={legacyWeather(values)}
+        />
+      );
     case 'table':
       return (
         <TableField
           label={field.label}
           columns={field.columns}
+          countLabel={field.countLabel}
           value={value as TableRow[] | undefined}
           onChange={(rows) => onChange(rows)}
           savedLists={savedLists}

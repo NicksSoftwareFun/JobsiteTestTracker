@@ -897,3 +897,142 @@ select.text-input {
   color: var(--yellow);
   border-color: rgba(244, 197, 49, 0.6);
 }
+
+/* ---- Weather card (Foreman Daily Report) ---- */
+.wx-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+}
+.wx-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 12px;
+  background: #e9ebee;
+  font-size: 14px;
+}
+.wx-basis,
+.wx-src {
+  color: var(--muted);
+  font-size: 12px;
+}
+.wx-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 12px;
+}
+.wx-top {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+.wx-time {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.wx-cond {
+  font-weight: 700;
+  color: var(--navy);
+}
+.wx-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+}
+.wx-body {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.wx-icon svg {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+.wx-vals {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.wx-vals strong {
+  color: var(--text);
+}
+.wx-arrow svg {
+  width: 14px;
+  height: 14px;
+  vertical-align: -2px;
+  margin-right: 3px;
+}
+.wx-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 10px;
+}
+.wx-card .status-note,
+.wx-note {
+  margin: 0 12px 10px;
+}
+@media (max-width: 640px) {
+  .wx-slots {
+    grid-template-columns: 1fr;
+  }
+}
+:root[data-theme='dark'] .wx-head {
+  background: #33373c;
+}
+:root[data-theme='dark'] .wx-cond {
+  color: var(--yellow);
+}
+
+/* ---- Multiple choice (Yes / No / N/A) ---- */
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.choice-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 96px;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.choice-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  flex: none;
+}
+.choice-opt.on {
+  border-color: var(--navy);
+  font-weight: 600;
+}
+.choice-opt.on .choice-dot {
+  border-color: var(--navy);
+  background: radial-gradient(circle, #fff 0 3px, var(--navy) 3.5px);
+}
+:root[data-theme='dark'] .choice-opt.on,
+:root[data-theme='dark'] .choice-opt.on .choice-dot {
+  border-color: var(--accent);
+}
+:root[data-theme='dark'] .choice-opt.on .choice-dot {
+  background: radial-gradient(circle, #1e2023 0 3px, var(--accent) 3.5px);
+}
