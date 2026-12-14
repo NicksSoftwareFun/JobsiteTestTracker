@@ -10,7 +10,7 @@ import type { Attachment, CheckboxPairValue, DrawingState, PhotoItem, Report, Ta
 import { compass, iconKind, svgToPng, weatherIconSvg, windArrowSvg } from '../weather/icons';
 import { formatUpdated } from '../weather/nws';
 import { DEFAULT_CHOICES, legacyWeather } from '../components/FormFields';
-import { displayDate, displayTime, normalizePhotos, reportDisplayName } from '../utils';
+import { columnTotal, displayDate, displayTime, formatTotal, normalizePhotos, reportDisplayName } from '../utils';
 import logoUrl from '../assets/warwick-logo.png';
 
 const NAVY = rgb(0.122, 0.227, 0.373);
@@ -352,7 +352,7 @@ export async function generateReportPdf({
             });
             line(y - rowH + 1); y -= rowH;
           }
-          // totals: filled-in row count (e.g. crew size) + numeric column sums
+          // totals: filled-in row count (e.g. crew size) + numeric column totals
           const numCols = cols.filter((c) => c.numeric);
           if (numCols.length || field.countLabel) {
             ensure(rowH);
@@ -360,11 +360,7 @@ export async function generateReportPdf({
             page.drawText(ellipsize(totalLabel, bold, 8, widths[0] - 4), { x: MARGIN + 2, y: y - 10, size: 8, font: bold, color: BLACK });
             numCols.forEach((c) => {
               const idx = cols.findIndex((cc) => cc.key === c.key);
-              const sum = rows.reduce((a, r) => {
-                const n = parseFloat(String(r[c.key] ?? '').replace(/[^0-9.\-]/g, ''));
-                return a + (Number.isFinite(n) ? n : 0);
-              }, 0);
-              const s = Number.isInteger(sum) ? String(sum) : sum.toFixed(2);
+              const s = formatTotal(columnTotal(rows, c));
               page.drawText(s, { x: colX[idx] + 2, y: y - 10, size: 8, font: bold, color: BLACK });
             });
             y -= rowH;

@@ -19,11 +19,15 @@ export type FieldType =
   /** weather card for the job site, loaded from the National Weather Service */
   | 'weather';
 
-/** A column in a 'table' field. numeric columns are summed into a total. */
+/** A column in a 'table' field. numeric columns get a total under the table. */
 export interface TableColumn {
   key: string;
   label: string;
   numeric?: boolean;
+  /** how a numeric column's total is worked out: 'sum' adds the rows up
+   *  (default, e.g. personnel); 'max' takes the largest value — e.g. Hours,
+   *  where the total is the length of the workday, not everyone's hours added */
+  total?: 'sum' | 'max';
 }
 export type TableRow = Record<string, string>;
 

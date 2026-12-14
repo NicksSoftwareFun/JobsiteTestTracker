@@ -86,6 +86,19 @@ export function downloadBlob(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Total for a numeric table column: the sum of the rows, or for columns
+ *  marked total: 'max' (like Hours) the largest value. */
+export function columnTotal(rows: Record<string, string>[], col: { key: string; total?: 'sum' | 'max' }): number {
+  const nums = rows
+    .map((r) => parseFloat(String(r[col.key] ?? '').replace(/[^0-9.\-]/g, '')))
+    .filter((n) => Number.isFinite(n));
+  if (!nums.length) return 0;
+  return col.total === 'max' ? Math.max(...nums) : nums.reduce((a, b) => a + b, 0);
+}
+
+/** "8" for whole numbers, "6.50" otherwise. */
+export const formatTotal = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
+
 /** Display name for a report: "<template> - <title>" (title optional). */
 export function reportDisplayName(templateName: string, reportTitle?: string): string {
   const t = reportTitle?.trim();

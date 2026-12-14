@@ -82,7 +82,7 @@ export const foremanDailyReport: Template = {
     { key: 'accidentsOnSite', label: 'Any accidents on site', type: 'choice', autofill: 'perTest' },
     { key: 'injuriesReported', label: 'Any injuries reported', type: 'choice', autofill: 'perTest' },
 
-    // Labor (table with auto Total Hours). Can be saved/loaded as a named list
+    // Labor (table with crew size and Total Hours). Can be saved/loaded as a named list
     // (crew roster) independently of the admin data.
     {
       key: 'warwickLabor',
@@ -92,7 +92,9 @@ export const foremanDailyReport: Template = {
       countLabel: 'Total crew size',
       columns: [
         { key: 'name', label: 'Name' },
-        { key: 'hours', label: 'Hours', numeric: true },
+        // Total Hours = length of the workday (longest shift), not everyone's
+        // hours added up: a crew all on 4-hour days totals 4.
+        { key: 'hours', label: 'Hours', numeric: true, total: 'max' },
         { key: 'notes', label: 'Notes' },
       ],
     },

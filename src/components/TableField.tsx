@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { SavedList, TableColumn, TableRow } from '../types';
+import { columnTotal, formatTotal } from '../utils';
 
 // A simple editable table: fixed columns, add/remove rows, and an auto total
 // for any numeric column (e.g. Total Hours). When save/load handlers are
@@ -24,17 +25,6 @@ const DEFAULT_COLUMNS: TableColumn[] = [
   { key: 'qty', label: 'Qty', numeric: true },
   { key: 'notes', label: 'Notes' },
 ];
-
-function sumColumn(rows: TableRow[], key: string): number {
-  return rows.reduce((acc, r) => {
-    const n = parseFloat((r[key] ?? '').replace(/[^0-9.\-]/g, ''));
-    return acc + (Number.isFinite(n) ? n : 0);
-  }, 0);
-}
-
-function fmt(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(2);
-}
 
 export default function TableField({
   label,
@@ -170,7 +160,7 @@ export default function TableField({
               )}
               {numericCols.map((c) => (
                 <span key={c.key}>
-                  Total {c.label}: <strong>{fmt(sumColumn(display, c.key))}</strong>
+                  Total {c.label}: <strong>{formatTotal(columnTotal(display, c))}</strong>
                 </span>
               ))}
             </div>
